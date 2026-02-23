@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pydantic
+supabase
+google-genai
+apscheduler
+python-telegram-bot
+openai

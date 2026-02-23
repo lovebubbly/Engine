@@ -1,6 +1,3 @@
-import asyncio
-import os
-import json
 from fastapi.testclient import TestClient
 from api.main import app
 
@@ -26,15 +23,48 @@ class MockSupabaseTable:
 
     def update(self, record):
         class UpdateBuilder:
+            def __init__(inner_self):
+                inner_self.filters = {}
+
             def eq(inner_self, key, value):
-                class UpdateExecutor:
-                    def execute(inner_inner_self):
-                        for row in self.data:
-                            if row.get(key) == value:
-                                row.update(record)
-                        return type('obj', (object,), {'data': self.data})
-                return UpdateExecutor()
+                inner_self.filters[key] = value
+                return inner_self
+
+            def execute(inner_self):
+                for row in self.data:
+                    matched = all(row.get(k) == v for k, v in inner_self.filters.items())
+                    if matched:
+                        row.update(record)
+                return type('obj', (object,), {'data': self.data})
         return UpdateBuilder()
+
+    def select(self, *_args, **_kwargs):
+        class SelectBuilder:
+            def __init__(inner_self):
+                inner_self.filters = {}
+                inner_self._limit = None
+
+            def eq(inner_self, key, value):
+                inner_self.filters[key] = value
+                return inner_self
+
+            def order(inner_self, *_args, **_kwargs):
+                return inner_self
+
+            def limit(inner_self, value):
+                inner_self._limit = value
+                return inner_self
+
+            def execute(inner_self):
+                rows = [
+                    row for row in self.data
+                    if all(row.get(k) == v for k, v in inner_self.filters.items())
+                ]
+                if inner_self._limit is not None:
+                    rows = rows[:inner_self._limit]
+                return type('obj', (object,), {'data': rows, 'count': len(rows)})
+
+        return SelectBuilder()
 
 class MockSupabaseClient:
     def __init__(self):
@@ -51,21 +81,20 @@ mock_db = MockSupabaseClient()
 import api.routes.capture as capture_route
 capture_route.get_supabase = lambda: mock_db
 
-# Patch Gemini
+# Patch Gemini (google-genai)
 class MockGenAIResponse:
-    text = '''```json\n{"title": "테스트 아이디어", "tags": ["tech", "productivity"], "summary": "이것은 요약입니다."}\n```'''
+    text = '{"title": "테스트 아이디어", "tags": ["tech", "productivity"], "summary": "이것은 요약입니다."}'
 
-class MockGenerativeModel:
-    def __init__(self, model_name):
-        self.model_name = model_name
-        print(f"[Mock] Initialized Gemini model: {model_name}")
-        
-    def generate_content(self, prompt):
+class MockGenAIModels:
+    def generate_content(self, **kwargs):
         print("[Mock] Gemini API called with prompt.")
         return MockGenAIResponse()
 
-import google.generativeai as genai
-genai.GenerativeModel = MockGenerativeModel
+class MockGenAIClient:
+    def __init__(self, *args, **kwargs):
+        self.models = MockGenAIModels()
+
+capture_route.genai.Client = MockGenAIClient
 
 # ---------------------------------------------------------
 # Running Test

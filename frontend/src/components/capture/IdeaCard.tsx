@@ -1,6 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { motion } from 'framer-motion'
+import { ArrowUpRight, Rocket } from 'lucide-react'
 import { Idea } from '@/types/idea'
 import { MaturityBadge } from './MaturityBadge'
 
@@ -28,7 +30,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
             )}
 
             {idea.tags && idea.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-auto pt-4">
+                <div className="flex flex-wrap gap-2 mt-auto pt-2">
                     {idea.tags.map((tag, i) => (
                         <span key={i} className="px-2.5 py-1 bg-white/5 rounded-lg text-xs font-medium text-gray-300 group-hover:bg-white/10 transition-colors">
                             #{tag}
@@ -36,6 +38,21 @@ export function IdeaCard({ idea }: { idea: Idea }) {
                     ))}
                 </div>
             )}
+
+            <div className="flex items-center justify-between pt-3 border-t border-white/5 mt-1">
+                <span className="text-xs text-gray-500 flex items-center gap-1.5">
+                    <Rocket className="w-3.5 h-3.5" />
+                    {idea.is_promoted ? '목표로 승격됨' : '승격 대기'}
+                </span>
+
+                <Link
+                    href={`/idea/${idea.id}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-[#6C5CE7]/20 text-xs text-gray-300 hover:text-white transition-colors"
+                >
+                    상세
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+            </div>
         </motion.div>
     )
 }

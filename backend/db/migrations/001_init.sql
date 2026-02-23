@@ -1,3 +1,6 @@
+-- pgcrypto 확장 활성화 (gen_random_uuid)
+create extension if not exists pgcrypto;
+
 -- pgvector 확장 활성화 (유사도 검색 대비)
 create extension if not exists vector;
 

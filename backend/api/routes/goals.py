@@ -1,11 +1,13 @@
 import os
 import json
+from typing import Any
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from supabase import create_client, Client
 from google import genai
 from google.genai import types
+from core.research import build_research_context
 
 router = APIRouter()
 
@@ -23,11 +25,43 @@ class ChatRequest(BaseModel):
     user_id: str
     messages: list[Message]
 
+class GoalChild(BaseModel):
+    title: str = Field(description="Sub-goal title")
+    description: str = Field(description="Sub-goal description")
+    target_date: str = Field(description="Sub-goal target completion date (YYYY-MM-DD)")
+
 class GoalTree(BaseModel):
     title: str = Field(description="The main goal title")
     description: str = Field(description="Goal description")
     target_date: str = Field(description="Target completion date (YYYY-MM-DD)")
-    children: list["GoalTree"] = Field(default_factory=list, description="Sub-goals")
+    children: list[GoalChild] = Field(default_factory=list, description="Sub-goals")
+
+
+def _latest_user_message(messages: list[Message]) -> str:
+    for message in reversed(messages):
+        if message.role == "user" and message.content.strip():
+            return message.content.strip()
+    return ""
+
+def _build_goal_tree(goals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    nodes: dict[str, dict[str, Any]] = {}
+    roots: list[dict[str, Any]] = []
+
+    for goal in goals:
+        node = dict(goal)
+        node["children"] = []
+        node["progress"] = int(node.get("progress", 0) or 0)
+        nodes[str(node["id"])] = node
+
+    for node in nodes.values():
+        parent_id = node.get("parent_goal_id")
+        parent_key = str(parent_id) if parent_id else None
+        if parent_key and parent_key in nodes:
+            nodes[parent_key]["children"].append(node)
+        else:
+            roots.append(node)
+
+    return roots
 
 def extract_and_save_goal_tree(user_id: str, chat_history: str):
     """
@@ -75,6 +109,37 @@ def extract_and_save_goal_tree(user_id: str, chat_history: str):
     except Exception as e:
         print("[Engine] Goal extraction failed:", e)
 
+@router.get("/")
+async def get_goals(user_id: str):
+    supabase = get_supabase()
+    try:
+        res = (
+            supabase.table("goals")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at")
+            .execute()
+        )
+        return {"goals": res.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/tree")
+async def get_goal_tree(user_id: str):
+    supabase = get_supabase()
+    try:
+        res = (
+            supabase.table("goals")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at")
+            .execute()
+        )
+        goals = res.data or []
+        return {"goals": _build_goal_tree(goals)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.post("/chat")
 async def chat_with_goal_architect(req: ChatRequest, background_tasks: BackgroundTasks):
     """
@@ -85,10 +150,21 @@ async def chat_with_goal_architect(req: ChatRequest, background_tasks: Backgroun
     
     # 컨텍스트 구성
     history_text = "\n".join([f"{m.role}: {m.content}" for m in req.messages])
-    system_prompt = "You are a Goal Architect. Help the user break down their ideas into actionable goals. Ask clarifying questions if needed. If the user agrees on a plan, say exactly 'PLAN_FINALIZED' somewhere in your response."
+    latest_user_message = _latest_user_message(req.messages)
+    research_context = build_research_context(latest_user_message, max_results=4)
+    system_prompt = (
+        "You are a Goal Architect. Help the user break down their ideas into actionable goals. "
+        "Ask clarifying questions if needed. If the user agrees on a plan, say exactly "
+        "'PLAN_FINALIZED' somewhere in your response. "
+        "When RESEARCH CONTEXT exists, ground your advice with those findings and keep it practical."
+    )
     
     # (MVP) 최신 메시지만 넣을 수도 있지만, 전체를 포함해서 플래시 호출
-    prompt = f"{system_prompt}\n\nChat History:\n{history_text}\nAssistant:"
+    prompt_sections = [system_prompt]
+    if research_context:
+        prompt_sections.append(f"RESEARCH CONTEXT:\n{research_context}")
+    prompt_sections.append(f"Chat History:\n{history_text}\nAssistant:")
+    prompt = "\n\n".join(prompt_sections)
 
     def generate():
         response_stream = client.models.generate_content_stream(

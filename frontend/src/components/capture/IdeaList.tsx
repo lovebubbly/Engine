@@ -1,30 +1,49 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Idea } from '@/types/idea'
 import { IdeaCard } from './IdeaCard'
 import { Loader2 } from 'lucide-react'
+import { apiUrl } from '@/lib/api'
+import { useAuthIdentity } from '@/lib/auth'
 
 export function IdeaList() {
     const [ideas, setIdeas] = useState<Idea[]>([])
     const [loading, setLoading] = useState(true)
+    const { userId, accessToken, loading: authLoading } = useAuthIdentity()
+
+    const fetchIdeas = useCallback(async () => {
+        if (!userId) {
+            setIdeas([])
+            setLoading(false)
+            return
+        }
+        try {
+            const res = await fetch(apiUrl(`/api/capture/active-ideas?user_id=${userId}`), {
+                headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+            })
+            if (!res.ok) throw new Error('API fetching active ideas failed')
+            const data = await res.json()
+            setIdeas(data.ideas || [])
+        } catch (err) {
+            console.error(err)
+        } finally {
+            setLoading(false)
+        }
+    }, [userId, accessToken])
 
     useEffect(() => {
-        const fetchIdeas = async () => {
-            try {
-                const res = await fetch('http://localhost:8000/api/capture/active-ideas')
-                if (!res.ok) throw new Error('API fetching active ideas failed')
-                const data = await res.json()
-                setIdeas(data.ideas || [])
-            } catch (err) {
-                console.error(err)
-            } finally {
-                setLoading(false)
-            }
-        }
+        if (authLoading) return
         fetchIdeas()
-    }, [])
+
+        const onCreated = () => {
+            setLoading(true)
+            fetchIdeas()
+        }
+        window.addEventListener('engine:capture-created', onCreated)
+        return () => window.removeEventListener('engine:capture-created', onCreated)
+    }, [authLoading, fetchIdeas])
 
     if (loading) {
         return (
@@ -54,7 +73,7 @@ export function IdeaList() {
                     }
                 }
             }}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl mx-auto px-6 pb-20"
+            className="flex flex-col gap-4 w-full pb-10"
         >
             {ideas.map((idea) => (
                 <IdeaCard key={idea.id} idea={idea} />

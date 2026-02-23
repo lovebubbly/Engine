@@ -3,10 +3,13 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Sparkles } from 'lucide-react'
+import { apiUrl } from '@/lib/api'
+import { useAuthIdentity } from '@/lib/auth'
 
 export function GlobalCaptureModal() {
     const [isOpen, setIsOpen] = useState(false)
     const [input, setInput] = useState('')
+    const { userId, accessToken } = useAuthIdentity()
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
@@ -24,7 +27,7 @@ export function GlobalCaptureModal() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!input.trim()) return
+        if (!input.trim() || !userId) return
 
         const rawInput = input
 
@@ -33,14 +36,19 @@ export function GlobalCaptureModal() {
         setIsOpen(false)
 
         // 2. 백그라운드 API 호출 (await 하지 않음)
-        fetch('http://localhost:8000/api/capture', {
+        fetch(apiUrl('/api/capture/'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
             body: JSON.stringify({
-                user_id: '00000000-0000-0000-0000-000000000000', // Mock UUID (추후 Auth)
+                user_id: userId,
                 raw_input: rawInput
             })
-        }).catch(err => console.error("[Engine] Capture API Error:", err))
+        })
+            .then(() => window.dispatchEvent(new CustomEvent('engine:capture-created')))
+            .catch(err => console.error("[Engine] Capture API Error:", err))
     }
 
     return (

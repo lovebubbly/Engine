@@ -1,7 +1,10 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { Target, ChevronRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Target, ChevronRight, Loader2 } from 'lucide-react'
+import { apiUrl } from '@/lib/api'
+import { useAuthIdentity } from '@/lib/auth'
 
 type GoalNode = {
     id: string
@@ -11,29 +14,15 @@ type GoalNode = {
     children?: GoalNode[]
 }
 
-const mockGoalTree: GoalNode = {
-    id: 'g1',
-    title: '연 수익 $10k 달성 (사이드 프로젝트)',
-    level: 'yearly',
-    progress: 30,
-    children: [
-        {
-            id: 'g2',
-            title: 'MVP 출시 및 첫 결제 유도',
-            level: 'monthly',
-            progress: 60,
-            children: [
-                { id: 'g3', title: '프론트엔드 핵심 모듈 개발', level: 'weekly', progress: 100 },
-                { id: 'g4', title: '스프라이프 결제 연동', level: 'weekly', progress: 0 },
-            ]
-        },
-        {
-            id: 'g5',
-            title: '마케팅 채널 확보 (블로그)',
-            level: 'monthly',
-            progress: 10,
-        }
-    ]
+function normalizeGoalNode(raw: Record<string, unknown>): GoalNode {
+    const rawChildren = Array.isArray(raw.children) ? raw.children : []
+    return {
+        id: String(raw.id ?? `goal-${Math.random().toString(36).slice(2)}`),
+        title: String(raw.title ?? 'Untitled Goal'),
+        level: String(raw.level ?? 'monthly'),
+        progress: Number(raw.progress ?? 0),
+        children: rawChildren.map((child) => normalizeGoalNode(child as Record<string, unknown>)),
+    }
 }
 
 function ProgressRing({ progress }: { progress: number }) {
@@ -41,7 +30,8 @@ function ProgressRing({ progress }: { progress: number }) {
     const stroke = 3
     const normalizedRadius = radius - stroke * 0.5
     const circumference = normalizedRadius * 2 * Math.PI
-    const strokeDashoffset = circumference - (progress / 100) * circumference
+    const safeProgress = Math.max(0, Math.min(100, progress))
+    const strokeDashoffset = circumference - (safeProgress / 100) * circumference
 
     return (
         <div className="relative flex items-center justify-center w-8 h-8">
@@ -67,17 +57,18 @@ function ProgressRing({ progress }: { progress: number }) {
                     className="transition-all duration-1000 ease-in-out"
                 />
             </svg>
-            <span className="absolute text-[9px] font-bold text-white">{progress}</span>
+            <span className="absolute text-[9px] font-bold text-white">{safeProgress}</span>
         </div>
     )
 }
 
 function GoalItem({ node, depth = 0 }: { node: GoalNode; depth?: number }) {
+    const leftPadding = Math.min(depth * 18 + 10, 58)
     return (
         <div className="flex flex-col w-full">
             <div
-                className="flex items-center p-3 rounded-xl hover:bg-white/5 transition-colors group"
-                style={{ paddingLeft: `${depth * 24 + 12}px` }}
+                className="flex items-center p-3 rounded-xl hover:bg-white/5 transition-colors group min-w-0"
+                style={{ paddingLeft: `${leftPadding}px` }}
             >
                 {node.children && node.children.length > 0 ? (
                     <ChevronRight className="w-4 h-4 text-gray-500 mr-2 group-hover:text-white transition-colors" />
@@ -87,16 +78,16 @@ function GoalItem({ node, depth = 0 }: { node: GoalNode; depth?: number }) {
 
                 <div className="flex items-center gap-3 flex-1">
                     <ProgressRing progress={node.progress} />
-                    <div className="flex flex-col">
-                        <span className="text-sm font-semibold text-gray-200">{node.title}</span>
+                    <div className="flex flex-col min-w-0">
+                        <span className="text-sm font-semibold text-gray-200 break-words">{node.title}</span>
                         <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">{node.level}</span>
                     </div>
                 </div>
             </div>
 
-            {node.children && (
+            {node.children && node.children.length > 0 && (
                 <div className="flex flex-col border-l border-white/5 ml-[22px]">
-                    {node.children.map(child => (
+                    {node.children.map((child) => (
                         <GoalItem key={child.id} node={child} depth={depth + 1} />
                     ))}
                 </div>
@@ -106,19 +97,63 @@ function GoalItem({ node, depth = 0 }: { node: GoalNode; depth?: number }) {
 }
 
 export function GoalTree() {
+    const [goals, setGoals] = useState<GoalNode[]>([])
+    const [loading, setLoading] = useState(true)
+    const shouldReduceMotion = useReducedMotion()
+    const { userId, accessToken, loading: authLoading } = useAuthIdentity()
+
+    useEffect(() => {
+        if (authLoading) return
+        if (!userId) {
+            setGoals([])
+            setLoading(false)
+            return
+        }
+        const loadGoalTree = async () => {
+            try {
+                const res = await fetch(apiUrl(`/api/goals/tree?user_id=${userId}`), {
+                    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+                })
+                if (!res.ok) throw new Error('Failed to fetch goal tree')
+                const data = await res.json()
+                const roots = Array.isArray(data?.goals)
+                    ? data.goals.map((goal: unknown) => normalizeGoalNode(goal as Record<string, unknown>))
+                    : []
+                setGoals(roots)
+            } catch (err) {
+                console.error('[Engine] Goal tree fetch failed:', err)
+            } finally {
+                setLoading(false)
+            }
+        }
+        loadGoalTree()
+    }, [authLoading, userId, accessToken])
+
     return (
         <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#141416] border border-white/10 rounded-2xl p-6 shadow-2xl w-full max-w-lg"
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24 }}
+            className="bg-[#141416] border border-white/10 rounded-2xl p-5 sm:p-6 shadow-2xl w-full"
         >
             <div className="flex items-center gap-3 mb-6">
                 <Target className="w-6 h-6 text-[#6C5CE7]" />
-                <h2 className="text-xl font-bold text-white">Goal Tree</h2>
+                <h2 className="text-lg sm:text-xl font-bold text-white">Goal Tree</h2>
             </div>
-            <div className="flex flex-col">
-                <GoalItem node={mockGoalTree} />
-            </div>
+
+            {loading ? (
+                <div className="flex items-center justify-center py-10 text-gray-400">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                </div>
+            ) : goals.length === 0 ? (
+                <div className="py-8 text-sm text-gray-500">생성된 목표가 아직 없습니다.</div>
+            ) : (
+                <div className="flex flex-col">
+                    {goals.map((root) => (
+                        <GoalItem key={root.id} node={root} />
+                    ))}
+                </div>
+            )}
         </motion.div>
     )
 }
