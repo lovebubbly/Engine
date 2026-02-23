@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, Circle, Clock, Loader2 } from 'lucide-react'
 import { apiUrl } from '@/lib/api'
 import { useAuthIdentity } from '@/lib/auth'
+import { Button } from '@/components/ui/button'
 
 type TimeBlock = {
     id: string
@@ -82,7 +83,7 @@ export function DailyTimeline({ refreshKey = 0 }: { refreshKey?: number }) {
 
     if (loading) {
         return (
-            <div className="w-full py-16 sm:py-20 flex items-center justify-center text-gray-400">
+            <div className="w-full py-16 sm:py-20 flex items-center justify-center text-muted-foreground">
                 <Loader2 className="w-6 h-6 animate-spin" />
             </div>
         )
@@ -91,8 +92,8 @@ export function DailyTimeline({ refreshKey = 0 }: { refreshKey?: number }) {
     if (blocks.length === 0) {
         return (
             <div className="w-full py-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">Today&apos;s The One Thing</h2>
-                <p className="text-gray-400 text-sm">오늘 생성된 플랜이 없습니다.</p>
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-2">Today&apos;s The One Thing</h2>
+                <p className="text-muted-foreground text-sm">오늘 생성된 플랜이 없습니다.</p>
             </div>
         )
     }
@@ -100,11 +101,11 @@ export function DailyTimeline({ refreshKey = 0 }: { refreshKey?: number }) {
     return (
         <div className="w-full">
             <div className="mb-6 sm:mb-8">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">Today&apos;s The One Thing</h2>
-                <p className="text-gray-400 text-sm">지금 당장 집중해야 할 단 하나의 태스크입니다.</p>
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground mb-2">Today&apos;s The One Thing</h2>
+                <p className="text-muted-foreground text-[14px] sm:text-[15px]">지금 당장 집중해야 할 단 하나의 태스크입니다.</p>
             </div>
 
-            <div className="relative border-l-2 border-white/5 pl-6 sm:pl-8 space-y-2 py-2 sm:py-4">
+            <div className="relative border-l-2 border-border/60 pl-6 sm:pl-8 space-y-3 py-2 sm:py-4">
                 {blocks.map((block) => {
                     const isCurrent = block.status === 'current'
                     const isPast = block.status === 'past'
@@ -127,41 +128,41 @@ export function DailyTimeline({ refreshKey = 0 }: { refreshKey?: number }) {
                                         filter: 'blur(0px)',
                                         opacity: isCurrent ? 1 : 0.82,
                                         scale: 1,
-                                        transition: { type: 'spring', duration: 0.4 },
+                                        transition: { type: 'spring', stiffness: 320, damping: 24 },
                                     }
                             }
-                            className={`relative p-4 sm:p-5 rounded-2xl border transition-colors ${isCurrent
-                                ? 'bg-[#141416] border-[#6C5CE7]/50 shadow-[0_0_30px_rgba(108,92,231,0.15)] shadow-[#6C5CE7]/10 z-10'
-                                : 'bg-transparent border-transparent hover:bg-white/5'
+                            className={`relative p-4 sm:p-5 rounded-[24px] border transition-all duration-300 ${isCurrent
+                                ? 'bg-card border-primary/30 shadow-lg shadow-primary/5 z-10'
+                                : 'bg-card/40 border-border/40 hover:bg-card/60 hover:border-border/60 backdrop-blur-sm'
                                 }`}
                         >
-                            <div className="absolute -left-[33px] sm:-left-[41px] top-1/2 -translate-y-1/2 flex items-center justify-center bg-[#0A0A0B] py-2">
+                            <div className="absolute -left-[33px] sm:-left-[41px] top-1/2 -translate-y-1/2 flex items-center justify-center bg-background py-2">
                                 {isPast ? (
-                                    <CheckCircle2 className="w-5 h-5 text-gray-500" />
+                                    <CheckCircle2 className="w-5 h-5 text-muted-foreground" />
                                 ) : isCurrent ? (
                                     shouldReduceMotion ? (
-                                        <Circle className="w-5 h-5 text-[#6C5CE7] fill-[#6C5CE7]" />
+                                        <Circle className="w-5 h-5 text-primary fill-primary" />
                                     ) : (
                                         <motion.div
                                             animate={{ scale: [1, 1.2, 1], opacity: [0.5, 1, 0.5] }}
                                             transition={{ repeat: Infinity, duration: 2 }}
                                         >
-                                            <Circle className="w-5 h-5 text-[#6C5CE7] fill-[#6C5CE7]" />
+                                            <Circle className="w-5 h-5 text-primary fill-primary" />
                                         </motion.div>
                                     )
                                 ) : (
-                                    <Circle className="w-5 h-5 text-gray-600" />
+                                    <Circle className="w-5 h-5 text-muted-foreground/60" />
                                 )}
                             </div>
 
                             <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                                <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                                     <Clock className="w-3.5 h-3.5" />
                                     <span>{block.start} - {block.end}</span>
-                                    {block.type === 'break' && <span className="text-emerald-400 ml-2">휴식 시간</span>}
+                                    {block.type === 'break' && <span className="text-emerald-500 ml-2">휴식 시간</span>}
                                 </div>
 
-                                <h4 className={`text-base sm:text-lg font-bold leading-tight ${isCurrent ? 'text-white' : isPast ? 'text-gray-500 line-through' : 'text-gray-300'}`}>
+                                <h4 className={`text-[17px] sm:text-lg font-bold leading-tight ${isCurrent ? 'text-foreground' : isPast ? 'text-muted-foreground line-through' : 'text-foreground/70'}`}>
                                     {block.task_title}
                                 </h4>
 
@@ -170,14 +171,10 @@ export function DailyTimeline({ refreshKey = 0 }: { refreshKey?: number }) {
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: 'auto' }}
                                         transition={{ duration: shouldReduceMotion ? 0 : 0.24 }}
-                                        className="mt-4 pt-4 border-t border-white/5 flex flex-col sm:flex-row gap-2 sm:gap-3"
+                                        className="mt-4 pt-4 border-t border-border/50 flex flex-col sm:flex-row gap-2 sm:gap-3 overflow-hidden"
                                     >
-                                        <button type="button" className="flex-1 bg-[#6C5CE7] hover:bg-[#5A4BDB] text-white py-2 rounded-xl text-sm font-semibold transition-colors">
-                                            진행 중
-                                        </button>
-                                        <button type="button" className="px-4 bg-white/5 hover:bg-white/10 text-white rounded-xl text-sm font-medium transition-colors">
-                                            다음으로
-                                        </button>
+                                        <Button className="flex-1">진행 중</Button>
+                                        <Button variant="secondary" className="px-5">다음으로</Button>
                                     </motion.div>
                                 )}
                             </div>

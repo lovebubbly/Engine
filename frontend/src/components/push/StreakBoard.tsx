@@ -76,17 +76,17 @@ export function StreakBoard() {
     }, [authLoading, userId, accessToken])
 
     const getColor = (level: number) => {
-        if (level === 0) return 'bg-white/5 border-white/5'
-        if (level === 1) return 'bg-[#6C5CE7]/30 border-[#6C5CE7]/20'
-        if (level === 2) return 'bg-[#6C5CE7]/60 border-[#6C5CE7]/40'
-        return 'bg-[#6C5CE7] border-[#6C5CE7]'
+        if (level === 0) return 'bg-muted/30 border-border/40'
+        if (level === 1) return 'bg-primary/30 border-primary/20'
+        if (level === 2) return 'bg-primary/60 border-primary/40'
+        return 'bg-primary border-primary'
     }
 
     return (
-        <div className="flex flex-col w-full bg-[#141416] border border-white/10 rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-5 py-4 border-b border-white/5 bg-black/20 flex items-center gap-3">
+        <div className="flex flex-col w-full bg-card/80 backdrop-blur-md border border-border/50 rounded-[24px] overflow-hidden shadow-lg transition-all">
+            <div className="px-5 py-4 border-b border-border/50 bg-card/80 flex items-center gap-3">
                 <Flame className="w-5 h-5 text-orange-400" />
-                <h3 className="font-semibold text-white">Execution Streak</h3>
+                <h3 className="font-semibold text-foreground">Execution Streak</h3>
                 <span className="ml-auto text-xs font-bold text-orange-400 bg-orange-400/10 px-2 py-1 rounded-lg">
                     {streak.current_streak} Days
                 </span>
@@ -94,7 +94,7 @@ export function StreakBoard() {
 
             <div className="p-5">
                 {loading ? (
-                    <div className="flex items-center justify-center py-6 text-gray-400">
+                    <div className="flex items-center justify-center py-6 text-muted-foreground">
                         <Loader2 className="w-5 h-5 animate-spin" />
                     </div>
                 ) : (
@@ -105,13 +105,13 @@ export function StreakBoard() {
                                     key={day.date}
                                     initial={{ scale: 0 }}
                                     animate={{ scale: 1 }}
-                                    transition={{ delay: idx * 0.02 }}
+                                    transition={{ type: "spring", stiffness: 320, damping: 26, delay: idx * 0.02 }}
                                     title={`${day.date}: ${day.count} completed`}
                                     className={`w-full aspect-square rounded-md border ${getColor(day.level)}`}
                                 />
                             ))}
                         </div>
-                        <div className="flex items-center justify-between text-xs text-gray-500">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
                             <span>30 Days History</span>
                             <span>Best: {streak.best_streak} days</span>
                         </div>

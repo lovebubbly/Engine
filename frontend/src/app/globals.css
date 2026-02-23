@@ -1,28 +1,83 @@
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    /* MySchoolMate Replica Variables */
-    --accent: 254 70% 63%; /* #6C5CE7 */
-    --accent-foreground: 0 0% 98%;
+    --background: 210 20% 96%;
+    --foreground: 216 23% 13%;
+    --card: 0 0% 100%;
+    --card-foreground: 216 23% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 216 23% 13%;
+    --primary: 215 90% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 14% 91%;
+    --secondary-foreground: 216 23% 13%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 213 11% 59%;
+    --accent: 210 14% 91%;
+    --accent-foreground: 216 23% 13%;
+    --destructive: 3 100% 59%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 14% 91%;
+    --input: 210 14% 91%;
+    --ring: 215 90% 58%;
+    --radius: 1rem;
+    --theme-transition-duration: 260ms;
+    --theme-transition-easing: cubic-bezier(0.18, 0.89, 0.33, 1);
   }
 
   .dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
+    --background: 240 9% 7%;
+    --foreground: 0 0% 100%;
+    --card: 240 16% 15%;
+    --card-foreground: 0 0% 100%;
+    --popover: 240 16% 15%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 215 90% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 215 19% 25%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 240 10% 10%;
+    --muted-foreground: 213 11% 59%;
+    --accent: 215 19% 25%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 3 100% 61%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 215 19% 25%;
+    --input: 215 19% 25%;
+    --ring: 215 90% 58%;
   }
 }
 
 @layer base {
   * {
-    @apply border-white/10;
+    border-color: hsl(var(--border));
   }
+
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+  }
+
+  .theme-transition,
+  .theme-transition * {
+    transition-property: background-color, border-color, color, fill, stroke;
+    transition-duration: var(--theme-transition-duration);
+    transition-timing-function: var(--theme-transition-easing);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

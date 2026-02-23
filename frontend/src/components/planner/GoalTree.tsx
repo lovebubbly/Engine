@@ -37,15 +37,14 @@ function ProgressRing({ progress }: { progress: number }) {
         <div className="relative flex items-center justify-center w-8 h-8">
             <svg height={radius * 2} width={radius * 2} className="transform -rotate-90">
                 <circle
-                    stroke="rgba(255,255,255,0.1)"
                     fill="transparent"
                     strokeWidth={stroke}
                     r={normalizedRadius}
                     cx={radius}
                     cy={radius}
+                    className="stroke-border/40"
                 />
                 <circle
-                    stroke="#6C5CE7"
                     fill="transparent"
                     strokeWidth={stroke}
                     strokeDasharray={circumference + ' ' + circumference}
@@ -54,10 +53,10 @@ function ProgressRing({ progress }: { progress: number }) {
                     r={normalizedRadius}
                     cx={radius}
                     cy={radius}
-                    className="transition-all duration-1000 ease-in-out"
+                    className="transition-all duration-1000 ease-in-out stroke-primary"
                 />
             </svg>
-            <span className="absolute text-[9px] font-bold text-white">{safeProgress}</span>
+            <span className="absolute text-[9px] font-bold text-foreground">{safeProgress}</span>
         </div>
     )
 }
@@ -67,11 +66,11 @@ function GoalItem({ node, depth = 0 }: { node: GoalNode; depth?: number }) {
     return (
         <div className="flex flex-col w-full">
             <div
-                className="flex items-center p-3 rounded-xl hover:bg-white/5 transition-colors group min-w-0"
+                className="flex items-center p-3 rounded-xl hover:bg-card/60 transition-colors group min-w-0"
                 style={{ paddingLeft: `${leftPadding}px` }}
             >
                 {node.children && node.children.length > 0 ? (
-                    <ChevronRight className="w-4 h-4 text-gray-500 mr-2 group-hover:text-white transition-colors" />
+                    <ChevronRight className="w-4 h-4 text-muted-foreground mr-2 group-hover:text-foreground transition-colors" />
                 ) : (
                     <div className="w-4 h-4 mr-2" />
                 )}
@@ -79,14 +78,14 @@ function GoalItem({ node, depth = 0 }: { node: GoalNode; depth?: number }) {
                 <div className="flex items-center gap-3 flex-1">
                     <ProgressRing progress={node.progress} />
                     <div className="flex flex-col min-w-0">
-                        <span className="text-sm font-semibold text-gray-200 break-words">{node.title}</span>
-                        <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">{node.level}</span>
+                        <span className="text-sm font-semibold text-foreground/90 break-words">{node.title}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">{node.level}</span>
                     </div>
                 </div>
             </div>
 
             {node.children && node.children.length > 0 && (
-                <div className="flex flex-col border-l border-white/5 ml-[22px]">
+                <div className="flex flex-col border-l border-border/40 ml-[22px]">
                     {node.children.map((child) => (
                         <GoalItem key={child.id} node={child} depth={depth + 1} />
                     ))}
@@ -133,20 +132,20 @@ export function GoalTree() {
         <motion.div
             initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.24 }}
-            className="bg-[#141416] border border-white/10 rounded-2xl p-5 sm:p-6 shadow-2xl w-full"
+            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+            className="bg-card/80 backdrop-blur-md border border-border/50 rounded-[24px] p-5 sm:p-6 shadow-lg w-full transition-all"
         >
-            <div className="flex items-center gap-3 mb-6">
-                <Target className="w-6 h-6 text-[#6C5CE7]" />
-                <h2 className="text-lg sm:text-xl font-bold text-white">Goal Tree</h2>
+            <div className="flex items-center gap-3 mb-6 pl-1">
+                <Target className="w-6 h-6 text-primary" />
+                <h2 className="text-[17px] font-bold text-foreground">Goal Tree</h2>
             </div>
 
             {loading ? (
-                <div className="flex items-center justify-center py-10 text-gray-400">
+                <div className="flex items-center justify-center py-10 text-muted-foreground">
                     <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
             ) : goals.length === 0 ? (
-                <div className="py-8 text-sm text-gray-500">생성된 목표가 아직 없습니다.</div>
+                <div className="py-8 text-sm text-muted-foreground pl-2">생성된 목표가 아직 없습니다.</div>
             ) : (
                 <div className="flex flex-col">
                     {goals.map((root) => (

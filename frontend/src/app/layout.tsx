@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { GlobalCaptureModal } from "@/components/capture/GlobalCaptureModal";
-
-const inter = Inter({ subsets: ["latin"] });
+import { NavBar } from "@/components/NavBar";
 
 export const metadata: Metadata = {
   title: "Engine - 풀스택 실행 시스템",
@@ -16,9 +14,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className="dark">
-      <body className={`${inter.className} bg-[#0A0A0B] text-white min-h-screen antialiased`}>
-        {children}
+    <html lang="ko" className="dark theme-transition">
+      <body className="min-h-screen font-sans bg-[url('/background.png')] bg-background bg-cover bg-center md:bg-fixed text-foreground overflow-x-hidden antialiased">
+        <div className="min-h-screen bg-background/60 backdrop-blur-[20px] transition-colors duration-500 flex flex-col pt-24">
+          <NavBar />
+          {children}
+        </div>
         <GlobalCaptureModal />
       </body>
     </html>
