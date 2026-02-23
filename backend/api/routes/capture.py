@@ -1,9 +1,10 @@
 import os
 import json
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from supabase import create_client, Client
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 router = APIRouter()
 
@@ -12,44 +13,39 @@ SUPABASE_URL = os.environ.get("NEXT_PUBLIC_SUPABASE_URL", "")
 SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
 def get_supabase() -> Client:
-    # MVP 단계에서는 매 요청 시 클라이언트를 생성하거나 전역 객체를 사용할 수 있습니다.
     return create_client(SUPABASE_URL, SUPABASE_KEY)
-
-# Gemini AI 세팅
-genai.configure(api_key=os.environ.get("GOOGLE_AI_API_KEY", ""))
 
 class CaptureRequest(BaseModel):
     user_id: str
     raw_input: str
 
-# ---------------------------------------------------------
-# [Requirement 3 & 1] 백그라운드 태스크: Gemini 3 Flash 호출
-# ---------------------------------------------------------
+class IdeaExtraction(BaseModel):
+    title: str = Field(description="A concise title (Korean, max 20 chars)")
+    tags: list[str] = Field(description="3-5 relevant tags from: [tech, business, creative, health, finance, education, social, productivity, entertainment, other]")
+    summary: str = Field(description="A one-sentence summary")
+
 def process_idea_in_background(idea_id: str, raw_input: str):
     """
     유저에게 응답을 보낸 후, 백그라운드에서 AI 태깅을 수행하고 DB를 업데이트합니다.
     """
     supabase = get_supabase()
     try:
-        model = genai.GenerativeModel('gemini-1.5-flash')
-        prompt = f"""You are a tag classifier for ideas. Given the raw keywords, output:
-1. A concise title (Korean, max 20 chars)
-2. 3-5 relevant tags from: [tech, business, creative, health, finance, education, social, productivity, entertainment, other]
-3. A one-sentence summary
-Output JSON strictly: {{ "title": "...", "tags": [...], "summary": "..." }}
-
-Raw input: {raw_input}"""
-
-        response = model.generate_content(prompt)
-        text = response.text.strip()
+        # Initialize the new google-genai client
+        client = genai.Client(api_key=os.environ.get("GOOGLE_AI_API_KEY", ""))
         
-        # Markdown JSON 블록 제거 (robust 텍스트 파싱)
-        if text.startswith("```json"):
-            text = text[7:]
-        if text.endswith("```"):
-            text = text[:-3]
-            
-        ai_data = json.loads(text.strip())
+        prompt = f"You are a tag classifier for ideas. Analyze the raw input and extract the information.\n\nRaw input: {raw_input}"
+        
+        # Enforce JSON Structured Output using response_schema
+        response = client.models.generate_content(
+            model='gemini-2.5-flash', # Or gemini-3-flash if available, using 2.5/3 as appropriate
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=IdeaExtraction,
+            ),
+        )
+        
+        ai_data = json.loads(response.text)
         
         # AI 결과로 기존 Row 업데이트
         supabase.table("ideas").update({
@@ -59,10 +55,7 @@ Raw input: {raw_input}"""
         }).eq("id", idea_id).execute()
         
     except Exception as e:
-        # [Error Handling] AI 호출이나 파싱에 실패해도 괜찮습니다.
-        # 이미 1단계에서 raw_input은 DB에 안전하게 저장되었으므로 데이터 유실은 없습니다.
         print(f"[Engine] Background AI processing failed for {idea_id}: {e}")
-        # 필요 시 에러 모니터링 툴(Sentry 등)으로 얼럿을 보냅니다.
 
 
 # ---------------------------------------------------------
@@ -89,3 +82,12 @@ async def capture_idea_endpoint(req: CaptureRequest, background_tasks: Backgroun
     
     # 3. 프론트엔드로 즉각(0.1초 이내) 응답 반환
     return {"message": "Captured immediately", "id": idea_id}
+
+@router.get("/active-ideas")
+async def get_active_ideas():
+    supabase = get_supabase()
+    try:
+        response = supabase.table("ideas").select("*").eq("is_promoted", False).order("created_at", desc=True).limit(50).execute()
+        return {"ideas": response.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
