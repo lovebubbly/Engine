@@ -1,8 +1,109 @@
-from fastapi import APIRouter
+import os
+import json
+from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from supabase import create_client, Client
+from google import genai
+from google.genai import types
 
 router = APIRouter()
 
-@router.get("/")
-async def list_goals():
-    # TODO: Retrieve goals from Supabase
-    return {"goals": []}
+SUPABASE_URL = os.environ.get("NEXT_PUBLIC_SUPABASE_URL", "")
+SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+
+def get_supabase() -> Client:
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+class Message(BaseModel):
+    role: str
+    content: str
+
+class ChatRequest(BaseModel):
+    user_id: str
+    messages: list[Message]
+
+class GoalTree(BaseModel):
+    title: str = Field(description="The main goal title")
+    description: str = Field(description="Goal description")
+    target_date: str = Field(description="Target completion date (YYYY-MM-DD)")
+    children: list["GoalTree"] = Field(default_factory=list, description="Sub-goals")
+
+def extract_and_save_goal_tree(user_id: str, chat_history: str):
+    """
+    백그라운드에서 실행되는 Function Calling (Structured Outputs) 용어.
+    대화 맥락이 충분하다고 판단될 때 호출되어 JSON 골 트리를 생성하고 저장함.
+    """
+    try:
+        client = genai.Client(api_key=os.environ.get("GOOGLE_AI_API_KEY", ""))
+        prompt = f"Extract a structured goal tree from the following chat history. If the chat indicates a finalized goal plan, format it strictly. If not fully finalized, do your best to guess the structure from user intentions.\n\nChat History:\n{chat_history}"
+        
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=GoalTree,
+            ),
+        )
+        goal_data = json.loads(response.text)
+        
+        supabase = get_supabase()
+        
+        # 1. 아빠 목표 (Parent Goal) 인서트
+        parent_res = supabase.table("goals").insert({
+            "user_id": user_id,
+            "title": goal_data.get("title"),
+            "description": goal_data.get("description"),
+            "target_date": goal_data.get("target_date"),
+            "level": "yearly" # default for demo
+        }).execute()
+        
+        parent_id = parent_res.data[0]["id"]
+        
+        # 2. 자식 목표 (Sub goals) 인서트
+        for child in goal_data.get("children", []):
+            supabase.table("goals").insert({
+                "user_id": user_id,
+                "parent_goal_id": parent_id,
+                "title": child.get("title"),
+                "description": child.get("description"),
+                "target_date": child.get("target_date"),
+                "level": "monthly"
+            }).execute()
+            
+    except Exception as e:
+        print("[Engine] Goal extraction failed:", e)
+
+@router.post("/chat")
+async def chat_with_goal_architect(req: ChatRequest, background_tasks: BackgroundTasks):
+    """
+    스트리밍 채팅 API. 대화 내용 기반으로 Gemini 3 Flash 응답 스트리밍.
+    특정 키워드(예: '좋아, 이대로 진행하자' 또는 '완벽해')가 감지되면 백그라운드 태스크로 목표 트리 추출을 지시.
+    """
+    client = genai.Client(api_key=os.environ.get("GOOGLE_AI_API_KEY", ""))
+    
+    # 컨텍스트 구성
+    history_text = "\n".join([f"{m.role}: {m.content}" for m in req.messages])
+    system_prompt = "You are a Goal Architect. Help the user break down their ideas into actionable goals. Ask clarifying questions if needed. If the user agrees on a plan, say exactly 'PLAN_FINALIZED' somewhere in your response."
+    
+    # (MVP) 최신 메시지만 넣을 수도 있지만, 전체를 포함해서 플래시 호출
+    prompt = f"{system_prompt}\n\nChat History:\n{history_text}\nAssistant:"
+
+    def generate():
+        response_stream = client.models.generate_content_stream(
+            model='gemini-2.5-flash',
+            contents=prompt
+        )
+        full_response = ""
+        for chunk in response_stream:
+            text = chunk.text
+            full_response += text
+            # Vercel AI SDK 호환성을 위해 0:... 형태로 보낼 수도 있으나, 여기서는 바로 yield 가능
+            yield text
+            
+        # 스트리밍 종료 후 판단 (유저가 목표를 확정한 것으로 보이면 백그라운드 추출 트리거)
+        if "PLAN_FINALIZED" in full_response or "진행합시다" in history_text or "좋아" in req.messages[-1].content:
+            background_tasks.add_task(extract_and_save_goal_tree, req.user_id, history_text + "\nAssistant: " + full_response)
+
+    return StreamingResponse(generate(), media_type="text/plain")
