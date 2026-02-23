@@ -1,5 +1,3 @@
-import { Sparkles, Settings } from "lucide-react";
-import Link from 'next/link';
 import { IdeaList } from "@/components/capture/IdeaList";
 import { ChatInterface } from "@/components/planner/ChatInterface";
 import { GoalTree } from "@/components/planner/GoalTree";

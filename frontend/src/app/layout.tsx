@@ -15,8 +15,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" className="dark theme-transition">
-      <body className="min-h-screen font-sans bg-[url('/background.png')] bg-background bg-cover bg-center md:bg-fixed text-foreground overflow-x-hidden antialiased">
-        <div className="min-h-screen bg-background/60 backdrop-blur-[20px] transition-colors duration-500 flex flex-col pt-24">
+      <body className="min-h-screen font-sans bg-[#09090b] text-foreground overflow-x-hidden antialiased selection:bg-primary/30">
+        {/* Animated Mesh Gradient Background */}
+        <div className="fixed inset-0 min-h-screen w-full -z-10 overflow-hidden pointer-events-none">
+          <div className="absolute top-[-20%] left-[-10%] w-[70vw] h-[70vw] max-w-[1000px] max-h-[1000px] bg-primary/20 rounded-full blur-[120px] mix-blend-screen animate-pulse" style={{ animationDuration: '12s' }} />
+          <div className="absolute bottom-[-20%] right-[-10%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] bg-purple-500/15 rounded-full blur-[140px] mix-blend-screen" />
+        </div>
+        <div className="min-h-screen transition-colors duration-500 flex flex-col pt-24 bg-transparent z-0 relative">
           <NavBar />
           {children}
         </div>
