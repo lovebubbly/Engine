@@ -333,11 +333,12 @@ npm run build
 ### Partially implemented (exists but not at plan target)
 - Engine Push: monitor/nag/report exists, but escalation and fatigue-management policy are still lightweight.
 - Goal hierarchy/timeline/push dashboard now use live APIs, but richer interactions/actions are still minimal.
-- RLS exists for push tables, but full planned table set and policy coverage are incomplete.
-- Planner intelligence works, but planned Tavily research and deeper execution-feedback learning are missing.
+- Auth integration is partially live (`/api/settings`, `/api/push`) but several legacy routes still accept client-supplied `user_id`.
+- Strict RLS migration exists (`008_auth_strict_rls.sql`), but end-to-end enforcement is not complete while service-role access remains broad.
+- Tavily-backed research context is now wired into planner generation flows (`goals/chat`, `tasks/decompose`, `daily/generate`) with keyless fallback.
+- Deeper execution-feedback learning loops remain heuristic and not yet adaptive.
 
 ### Missing (planned but not yet implemented)
-- Full Auth integration (Supabase Auth session-driven user IDs across FE/BE).
-- Strict user-scoped RLS across all planner/capture/pipeline tables.
+- Full Auth enforcement across all planner/capture/pipeline endpoints (server-derived user identity everywhere).
+- Complete service-role minimization strategy for API access paths.
 - Advanced push escalation policy (e.g., adaptive mode switching, streak-risk policy envelopes).
-- Tavily research integration and planner research-aware prompts.
