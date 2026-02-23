@@ -25,10 +25,22 @@ export function GlobalCaptureModal() {
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         if (!input.trim()) return
-        // TODO: Send to backend Capture API
-        console.log("Captured:", input)
+
+        const rawInput = input
+
+        // 1. 즉각적인 UI 피드백 (Fire-and-Forget UX) -> 스피너 없이 즉시 닫힘
         setInput('')
         setIsOpen(false)
+
+        // 2. 백그라운드 API 호출 (await 하지 않음)
+        fetch('http://localhost:8000/api/capture', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: '00000000-0000-0000-0000-000000000000', // Mock UUID (추후 Auth)
+                raw_input: rawInput
+            })
+        }).catch(err => console.error("[Engine] Capture API Error:", err))
     }
 
     return (
