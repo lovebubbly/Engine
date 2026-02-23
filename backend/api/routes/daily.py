@@ -10,6 +10,7 @@ from google import genai
 from google.genai import types
 
 from core.pipeline import emit_pipeline_event
+from core.research import build_research_context
 
 router = APIRouter()
 
@@ -41,6 +42,33 @@ class DailyPlanGeneration(BaseModel):
     is_plan_b: bool = Field(description="True if energy is low and schedule is reduced")
 
 
+def _build_daily_research_query(tasks: list[dict], energy_level: str) -> str:
+    titles: list[str] = []
+    descriptions: list[str] = []
+
+    for task in tasks[:4]:
+        title = str(task.get("title") or "").strip()
+        description = str(task.get("description") or "").strip()
+        if title:
+            titles.append(title)
+        if description:
+            descriptions.append(description)
+
+    if not titles and not descriptions:
+        return ""
+
+    title_line = ", ".join(titles[:4])
+    description_line = " | ".join(descriptions[:2])
+    parts = [
+        f"Energy level: {energy_level}",
+        f"Today's planned tasks: {title_line}",
+    ]
+    if description_line:
+        parts.append(f"Task details: {description_line}")
+
+    return ". ".join(parts)
+
+
 @router.post("/generate")
 async def generate_daily_plan(req: DailyPlanRequest):
     """
@@ -62,6 +90,9 @@ async def generate_daily_plan(req: DailyPlanRequest):
         if not tasks:
             return {"message": "No pending tasks to schedule"}
 
+        research_query = _build_daily_research_query(tasks, req.energy_level)
+        research_context = build_research_context(research_query, max_results=3)
+
         tasks_context = "\n".join(
             [
                 f"ID: {task['id']} | Title: {task['title']} | Minutes: {task.get('estimated_minutes', 60)}"
@@ -80,6 +111,14 @@ If energy is 'low', reduce schedule by 40% and set is_plan_b to true. Include br
 
 Tasks to schedule:
 {tasks_context}
+
+RESEARCH CONTEXT (if provided):
+{research_context or "No external research context available."}
+
+Rules:
+- Use research context when it helps sequencing and realistic pacing.
+- Prioritize high-impact tasks early and break large effort into focused blocks.
+- Keep output practical and executable today.
 
 Start the day at 10:00."""
 

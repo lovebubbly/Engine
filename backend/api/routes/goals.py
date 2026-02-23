@@ -154,7 +154,7 @@ async def chat_with_goal_architect(req: ChatRequest, background_tasks: Backgroun
     research_context = build_research_context(latest_user_message, max_results=4)
     system_prompt = (
         "You are a Goal Architect. Help the user break down their ideas into actionable goals. "
-        "Ask clarifying questions if needed. If the user agrees on a plan, say exactly "
+        "Ask clarifying questions if needed. If you present a roadmap, timeline, or the user agrees on a plan, you MUST say exactly "
         "'PLAN_FINALIZED' somewhere in your response. "
         "When RESEARCH CONTEXT exists, ground your advice with those findings and keep it practical."
     )
